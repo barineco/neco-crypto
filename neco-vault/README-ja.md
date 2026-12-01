@@ -120,11 +120,11 @@ fn remove_active_account(vault: &mut Vault) -> Result<(), VaultError> {
 クロージャは、受け取ったバッファを乱数で埋めます。クロージャが返す失敗の型は、乱数を使う実装に合わせて `SecpError` か `VaultError` になります。
 以下、この型ごとの関数の群を、`SecpError` の系列、`VaultError` の系列と呼びます。
 
-- `SecpError` の系列: neco-secp へ委譲する次の操作
+- `SecpError` の系列
   - 署名と NIP-42 の認証イベント
   - NIP-04、NIP-44、NIP-17 の暗号化と復号
-  - dm-epoch のグループ鍵の暗号化 ( `encrypt_group_key_with_rng` ) : 一時鍵と NIP-44 のノンスを neco-secp の関数で作る
-- `VaultError` の系列: 保管庫が自身で乱数を使う次の関数
+  - dm-epoch のグループ鍵の暗号化 ( `encrypt_group_key_with_rng` )
+- `VaultError` の系列
   - `export_encrypted_with_rng`: 暗号化エクスポート
   - `migrate_legacy_encrypted_with_rng`: 旧形式の移行
   - `create_group_key_with_rng`: グループ鍵の生成
@@ -332,18 +332,6 @@ fn roundtrip_nip44(vault: &mut Vault) -> Result<(), VaultError> {
 - `VaultError::Hkdf`: `dm-epoch`
 - `VaultError::Hash`: `legacy-migration`
 
-暗号化データの構造と鍵導出のポリシーの検査で返す失敗は、暗号化データと呼び出し側の入力だけで決まります。
-
-- `MalformedEncrypted`、`UnsupportedEncryptedVersion`: 構造の検査
-- `KdfParamsOutOfPolicy`: 鍵導出のポリシーの検査
-
-一方、次の失敗の原因は、要求の大きさか実行環境です。
-
-- `CapacityOverflow`: 要求した量が `isize::MAX` バイトを超える
-- `RandomUnavailable`: 乱数源が失敗した
-- `AllocationFailed`: 要求した容量を確保できなかった
-- `SealFailed`: 暗号化の段階が失敗した
-
 `legacy-migration` を有効にした構成では、`LegacyFormat` の表示に移行関数の名前も含めます。
 
 `MalformedKind` は、構造の失敗の種別を表す型です。
@@ -403,21 +391,15 @@ fn roundtrip_nip44(vault: &mut Vault) -> Result<(), VaultError> {
 - `chacha20poly1305` のタグの定数時間の比較の外にあるサイドチャネル: security-hardening の 3 つのフックは、効果が未実証の補助にとどまる
 - スタック上の一時値とレジスタの消去
 - 旧形式の移行が使う AES の内部状態と SHA-256/HMAC の内部状態の消去
-- 鍵への束縛 ( key commitment ) : 暗号化データは、暗号化に使った鍵を一つに確定する値を含まない。このため攻撃者は、細工した暗号化データを使い、1 回の問い合わせで複数のパスフレーズを試せる。信頼できない相手が `import_encrypted` を呼べるようにする場合は、呼び出し側で試行回数を制限する
+- 鍵への束縛 ( key commitment ) : 暗号化データには、暗号化に使った鍵を一つに確定する値が含まれず、細工した暗号化データを使えば 1 回の問い合わせで複数のパスフレーズを試せる。外部からの入力を `import_encrypted` に渡す場合は、呼び出し側で試行回数を制限する
 - ラベルへの束縛: 暗号化データはラベルを含まず、任意のラベルで読み込める
 - ブラウザーのメモリ: 鍵導出で使う作業領域は、上の鍵導出のポリシー表に従う。wasm インスタンスの線形メモリはそれに合わせて増え、ページ数は増える方向だけに動く
 
 ## API
 
-表の乱数の列が「あり」の関数には、すべて名前に `_with_rng` を付けた形もあります。この形は、乱数源の節で説明したクロージャを受け取ります。署名、暗号化エクスポート、旧形式の移行でクロージャを渡す場合は、以下の `_with_rng` 形を呼び出します。
+表の乱数の列が「あり」の関数には、すべて名前に `_with_rng` を付けた形もあります。この形は、乱数源の節で説明したクロージャを受け取ります。乱数源の節に挙げた復号の関数を除き、「あり」の関数の通常形には、OS の乱数源を読むための `getrandom` feature が必要です。
 
-- `Vault::sign_event_with_rng`、`Vault::sign_event_active_with_rng`: 署名
-- `Vault::export_encrypted_with_rng`: 暗号化エクスポート
-- `migrate_legacy_encrypted_with_rng`: 旧形式の移行
-
-乱数源の節に挙げた復号の関数を除き、「あり」の関数の通常形には、OS の乱数源を読むための `getrandom` feature が必要です。
-
-NIP-17 の関数の一部は、走査鍵と走査タグを使います。走査鍵は、受信者が署名鍵とは別に持つ鍵です。送信者は `create_sealed_dm_with_scan_tag` に、受信者の公開鍵に加えて、走査鍵の公開鍵を渡します。走査タグは、ギフトラップの一時鍵と走査鍵から HMAC ( 鍵付きのハッシュ ) で導出する 16 バイトの値です。受信者は、走査鍵の秘密鍵を `compute_scan_tag` に渡して同じ値を計算し、自分宛てのギフトラップかを照合できます。
+NIP-17 の関数の一部は、受信者が署名鍵とは別に持つ走査鍵と走査タグを使います。送信者は `create_sealed_dm_with_scan_tag` に受信者の公開鍵と走査鍵の公開鍵を渡し、ギフトラップの一時鍵と走査鍵から HMAC で導出した 16 バイトの走査タグを得ます。受信者は、走査鍵の秘密鍵を `compute_scan_tag` に渡して同じ値を計算し、復号前に自分宛てかを照合できます。
 
 | 項目 | feature | 乱数 | 説明 |
 |------|---------|------|------|

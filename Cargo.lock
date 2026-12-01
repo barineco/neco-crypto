@@ -190,6 +190,30 @@ name = "neco-base64"
 version = "0.2.0"
 
 [[package]]
+name = "neco-car"
+version = "0.2.0"
+dependencies = [
+ "neco-cbor",
+ "neco-cid",
+]
+
+[[package]]
+name = "neco-cbor"
+version = "0.2.1"
+dependencies = [
+ "neco-base64",
+ "neco-cid",
+ "neco-json",
+]
+
+[[package]]
+name = "neco-cid"
+version = "0.3.0"
+dependencies = [
+ "neco-sha2",
+]
+
+[[package]]
 name = "neco-galois"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -197,9 +221,9 @@ checksum = "3ecc1b15e8aaa39ff5b3c6a31d4f1b12af1affd0e18a0582e46393369ba7900a"
 
 [[package]]
 name = "neco-json"
-version = "0.1.3"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2fd1c6bfc23d5f7f024e9c62a947a014d6307239fa362ac2a05765edc1afe06"
+checksum = "15b03cba31946467060799f9d530556d6370d55cadc0e9d093f7bba07c7c8b33"
 
 [[package]]
 name = "neco-nostr-wasm"

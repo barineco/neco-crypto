@@ -9,4 +9,7 @@ members = [
     "neco-argon2",
     "neco-vault",
     "neco-nostr-wasm",
+    "neco-cid",
+    "neco-cbor",
+    "neco-car",
 ]

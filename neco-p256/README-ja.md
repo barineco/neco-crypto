@@ -2,18 +2,12 @@
 
 [English](README.md)
 
-neco-p256 は、楕円曲線 P-256 による ECDSA で、ハッシュ値に署名し、署名を検証する crate です。
+neco-p256 は、楕円曲線 P-256 による ECDSA で、ハッシュ値への署名と署名の検証を行う crate です。
 
 - 曲線: NIST が定める P-256 ( secp256r1 )
-- 署名の成分 s の範囲: 署名では、s を曲線の位数の半分以下 ( low-S ) に正規化し、検証では、s が半分を超える署名 ( high-S ) を拒否する
-- 公開鍵の形式: SEC1 の圧縮形式。y 座標の偶奇を示す 1 バイトの接頭辞と、32 バイトの x 座標から成る 33 バイト
-- 全て safe Rust ( コンパイラがメモリ安全性を検査する範囲の Rust ) で実装
-
-署名に使う演算は、三つの crate に分けて実装しています。
-
-- 素体 ( Fp ) の演算: `neco-galois`
-- P-256 の曲線の定数と、曲線点の演算 ( 加算、2 倍算、スカラー倍算、SEC1 の形式との相互変換 ) : この crate
-- RFC 6979 による ECDSA のノンスの導出: `neco-sha2`
+- 署名成分 s の正規化: 署名時は s を曲線の位数の半分以下 ( low-S ) に正規化し、検証時は位数の半分を超える署名 ( high-S ) を拒否する
+- 公開鍵の形式: 33 バイトの SEC1 圧縮形式 ( y 座標の偶奇を示す 1 バイトの接頭辞と 32 バイトの x 座標 )
+- 全て safe Rust で実装
 
 ## feature
 
@@ -23,7 +17,7 @@ neco-p256 は、楕円曲線 P-256 による ECDSA で、ハッシュ値に署�
 | `alloc` | 有効 ( `std` 経由 ) | 16 進数の文字列 ( hex 文字列 ) との変換 |
 | `getrandom` | 有効 | OS の乱数源による鍵の生成 |
 
-`SecretKey::generate_with_rng` は、呼び出し側が渡すクロージャ ( 受け取ったバッファを乱数のバイト列で埋める関数 ) から鍵を生成します。OS の乱数源が無い組み込み環境では、この関数で鍵を生成できます。
+`SecretKey::generate_with_rng` は、バッファを乱数のバイト列で埋める関数を受け取って鍵を生成するため、OS の乱数源が無い組み込み環境でも利用できます。
 
 ## 使い方
 
@@ -72,14 +66,14 @@ fn run() -> Result<(), P256Error> {
 }
 ```
 
-呼び出し側が渡すクロージャから鍵を生成する例です。
+乱数を書き込む関数を渡して鍵を生成する例です。
 
 ```rust
 use neco_p256::{P256Error, SecretKey};
 
 fn run() -> Result<(), P256Error> {
     let secret = SecretKey::generate_with_rng(&mut |bytes: &mut [u8]| {
-        bytes.fill(0x7a); // 実際のクロージャは予測できないバイト列を書き込む
+        bytes.fill(0x7a); // 実際には予測できないバイト列を書き込む
         Ok(())
     })?;
     let _ = secret;
@@ -96,7 +90,7 @@ fn run() -> Result<(), P256Error> {
 | メソッド | 説明 |
 |---------|------|
 | `generate() -> Result<Self, P256Error>` | OS の乱数源から鍵を生成する |
-| `generate_with_rng(rng: &mut F) -> Result<Self, P256Error>` | 呼び出し側が渡すクロージャから鍵を生成する |
+| `generate_with_rng(rng: &mut F) -> Result<Self, P256Error>` | 乱数を書き込む関数から鍵を生成する |
 | `from_bytes(bytes: [u8; 32]) -> Result<Self, P256Error>` | 32 バイト配列から作る |
 | `from_hex(hex: &str) -> Result<Self, P256Error>` | 64 文字の hex 文字列から作る |
 | `to_bytes() -> [u8; 32]` | 32 バイト配列を返す |

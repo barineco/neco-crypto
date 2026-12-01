@@ -34,7 +34,7 @@ getrandom = { version = "0.2", optional = true, default-features = false }
 neco-galois = { version = "0.2", default-features = false }
 neco-sha2 = { path = "../neco-sha2", version = "0.2", default-features = false }
 serde = { version = "1", features = ["derive", "alloc"], optional = true, default-features = false }
-neco-json = { version = "0.1.3", optional = true, default-features = false }
+neco-json = { version = "0.2", optional = true, default-features = false }
 
 [lib]
 path = "src/lib.rs"

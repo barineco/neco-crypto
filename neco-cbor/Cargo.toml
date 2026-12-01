@@ -1,0 +1,19 @@
+[package]
+name = "neco-cbor"
+version = "0.2.1"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+description = "CBOR / DAG-CBOR codec"
+repository = "https://github.com/barineco/neco-crypto"
+readme = "README.md"
+documentation = "https://docs.rs/neco-cbor"
+keywords = ["cbor", "dag-cbor", "ipld", "codec"]
+categories = ["encoding", "parser-implementations"]
+
+[dependencies]
+neco-base64 = { path = "../neco-base64", version = "0.2.0", default-features = false, features = ["alloc"] }
+neco-cid = { path = "../neco-cid", version = "0.3.0" }
+neco-json = { version = "0.2" }
+
+[dev-dependencies]

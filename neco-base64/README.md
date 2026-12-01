@@ -2,12 +2,9 @@
 
 [日本語](README-ja.md)
 
-neco-base64 is a crate that encodes and decodes Base64.
+neco-base64 encodes and decodes Base64.
 
-It supports the standard alphabet defined by RFC 4648 and the URL-safe
-alphabet, which uses `-` and `_` for characters 62 and 63.
-
-The implementation uses only `core` and `alloc`.
+It supports the standard alphabet defined by RFC 4648 and the URL-safe alphabet, which uses `-` and `_` for characters 62 and 63.
 
 ## Usage
 
@@ -24,10 +21,7 @@ fn examples() -> Result<(), Base64Error> {
 }
 ```
 
-Every function reports failures as `Base64Error`. Encoding and decoding first
-compute the exact output length and allocate exactly that length. An output
-length beyond the addressable range and an allocation failure each return a
-distinct variant.
+Every function computes the exact output length before allocating and reports failures as `Base64Error`.
 
 ## API
 
@@ -51,8 +45,8 @@ Each function returns `Result<String, Base64Error>`.
 
 Each function returns `Result<Vec<u8>, Base64Error>`.
 
-- `decode`, `decode_url`: trailing padding in the input is optional; the low-order bits of the final character left over after the output bytes (the remainder bits) are ignored
-- `decode_url_strict`: rejects input containing `=`, and checks that the remainder bits of the final character are 0
+- `decode`, `decode_url`: accept input with or without trailing padding, and accept any value in the remainder bits (the low-order bits of the final character beyond the output bytes)
+- `decode_url_strict`: rejects input containing `=` and verifies that the remainder bits of the final character are 0
 
 The remainder-bit check (pad bits in RFC 4648) follows section 3.5.
 Section 3.5 requires encoders to set the remainder bits to zero and allows decoders

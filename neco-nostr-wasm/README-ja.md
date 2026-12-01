@@ -8,15 +8,15 @@ JavaScript からは、`wasm-bindgen` を通じて、Nostr クライアントが
 
 - Nostr の署名
 - 保管庫 ( vault ) による暗号化
-- NIP ( Nostr の仕様を定める文書 ) に従う補助関数
-- 鍵のマイニング ( 条件に合う公開鍵が見つかるまで鍵を生成する探索 ) の補助関数
+- NIP に従う補助関数
+- 条件を満たす公開鍵を探索するマイニングの補助関数
 
 JavaScript と Rust の間で受け渡す値は、主に hex 文字列 ( バイト列を 16 進数で表した文字列 ) と JSON の文字列、暗号化済みのバイト列です。
 
 ## JavaScript バインディング
 
 - `NostrSigner`: アカウント管理、署名、NIP-04/44、NIP-17、NIP-42、暗号化したインポートとエクスポート、セキュリティ設定をまとめた保管庫のラッパー
-- 自由関数 ( モジュールの直下に公開した関数 ) : Bech32 と NIP-19 の補助関数、公開鍵の変換、イベントの補助関数 ( 確定、検証、直列化、イベント ID の計算、NIP-42 の検証 ) 、マイニングと鍵生成の補助関数、旧形式の暗号化データの移行
+- 自由関数: Bech32 と NIP-19 の補助関数、公開鍵の変換、イベントの補助関数 ( 確定、検証、直列化、イベント ID の計算、NIP-42 の検証 ) 、マイニングと鍵生成の補助関数、旧形式の暗号化データの移行
 
 `decode_nsec` という名前のバインディングは二つあります。
 
@@ -37,11 +37,6 @@ plaintext secret export is disabled; use vanity mining output if needed
 ```
 
 ## イベントと NIP-19 の識別子の JSON
-
-イベントの補助関数と、NIP-19 の識別子を符号化する関数は、同じ方法で JSON を読み書きします。
-
-- 入力: JSON の文字列を借用したまま解析する
-- 出力: 必要なバイト数を先に数え、ちょうどその容量を確保してから書き込む。数えた長さが扱える範囲を超える場合と、確保に失敗した場合は、失敗を返す
 
 未署名イベントは、四つのフィールドから成る JSON オブジェクトです。
 
@@ -101,7 +96,7 @@ nsec decode is disabled in wasm boundary
 - `clear_expired_cache` は、この時刻を `cache_timeout_seconds` と比べる
 - `create_auth_event` と `create_sealed_dm` は、作るイベントにもこの時刻を使う
 
-現在時刻の取得元は、ビルドの対象によって異なります。`wasm32` での取得元は、Unix 秒を計算する次のインラインの JavaScript です。
+`wasm32` での現在時刻の取得元は、Unix 秒を計算する次のインラインの JavaScript です。
 
 ```js
 const milliseconds = Date.now();
@@ -112,12 +107,6 @@ return BigInt(milliseconds) / 1000n;
 ```
 
 時計の値が検査で不正と判定されると、このコードは JavaScript の `Error` を投げます。`#[wasm_bindgen(catch)]` を付けた宣言がこの例外を捕捉し、メソッドはその例外のオブジェクトを失敗として返します。
-
-`wasm32` 以外の対象 ( ネイティブ環境でのテスト実行 ) では標準ライブラリの `SystemTime` を使い、Unix エポックより前の時刻には次の失敗を返します。
-
-```text
-system clock precedes Unix epoch
-```
 
 ## エラー
 
@@ -131,20 +120,7 @@ error message could not be formatted in 512 bytes
 error message contains invalid UTF-8
 ```
 
-512 バイトの上限は、メッセージの整形に適用されます。値の変換に伴う次の確保は、wasm-bindgen が生成したコードと JavaScript 実行環境が、値の大きさに応じて行います。
-
-- JavaScript から渡した引数を Rust 側の値へ変換する確保
-- Rust 側の出力やエラーを JavaScript の値へ変換する確保、および JavaScript エンジン側の確保
-
 ## マイニング
-
-マイニングと鍵生成の各関数は、`neco-secp` の鍵の生成と探索の関数を呼び出し、その結果を JSON に符号化して返します。
-
-- `generate_keypair` は `KeyBundle::generate` を使う
-- `generate_keypairs_batch` は `KeyBundle::generate_batch` を使う
-- `mine_pow_batch` は `mine_pow_best` を使う
-- `mine_vanity_batch` は `mine_vanity_npub` を使う
-- `mine_vanity_with_candidates` は `mine_vanity_npub_candidates` を使う
 
 生成した鍵の公開鍵は、どの関数の結果でも三つのフィールドで表します。
 
@@ -275,8 +251,8 @@ const vanity = JSON.parse(mine_vanity_batch("ac", 100000));
 | `encode_lnurl` | 入力文字列をそのまま Bech32 ( 接頭辞 `lnurl` ) で符号化する関数。URL の妥当性検査は呼び出し側が行う |
 | `generate_secret_key` | 常に固定の失敗を返す |
 | `derive_public_key`, `derive_public_key_sec1` | 秘密鍵から、x 座標だけの形式 ( x-only ) と SEC1 形式の公開鍵を求める |
-| `parse_public_key_hex` | 公開鍵の hex 文字列を検証し、hex 文字列で返す |
-| `finalize_event`, `verify_event` | Nostr イベントへの署名と、署名の検証 |
+| `parse_public_key_hex` | 圧縮 SEC1 形式 ( 33 バイト、66 桁 ) の公開鍵の hex 文字列を検証し、hex 文字列で返す |
+| `finalize_event`, `verify_event` | Nostr イベントへの署名と、署名の検証 ( 検証は署名またはイベント内容が不正な場合に偽を返し、JSON 構文エラーなどは例外となる ) |
 | `serialize_event`, `get_event_hash` | イベント ID の計算に使う直列化の文字列と、イベント ID を返す |
 | `validate_auth_event` | NIP-42 の認証イベントを検証する |
 | `generate_keypair`, `generate_keypairs_batch` | 鍵を生成し、公開鍵のフィールドだけを返す |

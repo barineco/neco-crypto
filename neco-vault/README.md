@@ -121,11 +121,11 @@ Each operation that uses randomness comes in two forms. The randomness serves as
 The closure fills the buffer it receives with random bytes. The closure returns `SecpError` or `VaultError`, matching the implementation that uses the randomness.
 The rest of this README calls the groups of functions for each type the `SecpError` family and the `VaultError` family.
 
-- `SecpError` family: these operations, delegated to neco-secp
+- `SecpError` family
   - Signing and NIP-42 authentication events
   - NIP-04, NIP-44, and NIP-17 encryption and decryption
-  - Group-key encryption of dm-epoch (`encrypt_group_key_with_rng`): creates the ephemeral key and the NIP-44 nonce with neco-secp functions
-- `VaultError` family: these functions, in which the vault uses randomness itself
+  - Group-key encryption of dm-epoch (`encrypt_group_key_with_rng`)
+- `VaultError` family
   - `export_encrypted_with_rng`: encrypted export
   - `migrate_legacy_encrypted_with_rng`: legacy migration
   - `create_group_key_with_rng`: group-key generation
@@ -333,18 +333,6 @@ The variants that wrap the failure of a lower crate as it is exist only in build
 - `VaultError::Hkdf`: `dm-epoch`
 - `VaultError::Hash`: `legacy-migration`
 
-The failures of the blob structure check and the key derivation policy check depend only on the blob and the caller's input.
-
-- `MalformedEncrypted`, `UnsupportedEncryptedVersion`: the structure check
-- `KdfParamsOutOfPolicy`: the key derivation policy check
-
-The following failures, in contrast, come from the size of the request or from the runtime environment.
-
-- `CapacityOverflow`: the requested amount exceeds `isize::MAX` bytes
-- `RandomUnavailable`: the random source failed
-- `AllocationFailed`: the allocation of the requested capacity failed
-- `SealFailed`: the encryption step failed
-
 In builds with `legacy-migration`, the message of `LegacyFormat` also names the migration function.
 
 `MalformedKind` represents the kind of a structure failure.
@@ -410,20 +398,12 @@ The `dm-epoch` helpers return failures of the same type.
 
 ## API
 
-Every function marked "yes" in the RNG column of the table also has a form with `_with_rng` appended to the name.
-That form takes the closure described in the random source section.
-To pass a closure for signing, encrypted export, or legacy migration, call the following `_with_rng` forms.
+Every function marked "yes" in the RNG column of the table also has a form with `_with_rng` appended to the name, which takes the closure described in the random source section.
+Except for the decryption functions listed in the random source section, the plain forms of the functions marked "yes" require the `getrandom` feature.
 
-- `Vault::sign_event_with_rng`, `Vault::sign_event_active_with_rng`: signing
-- `Vault::export_encrypted_with_rng`: encrypted export
-- `migrate_legacy_encrypted_with_rng`: legacy migration
-
-Except for the decryption functions listed in the random source section, the plain forms of the functions marked "yes" require the `getrandom` feature to read the OS random source.
-
-Some NIP-17 functions use a scan key and a scan tag.
-A scan key is a key that the recipient holds apart from the signing key. The sender passes the scan key's public key to `create_sealed_dm_with_scan_tag` in addition to the recipient's public key.
-A scan tag is a 16-byte value derived by HMAC (a keyed hash) from the gift wrap's ephemeral key and the scan key.
-The recipient can pass the scan key's secret key to `compute_scan_tag`, compute the same value, and check whether a gift wrap is addressed to it.
+Some NIP-17 functions use a scan key that the recipient holds apart from the signing key.
+The sender passes the recipient's public key and scan public key to `create_sealed_dm_with_scan_tag` to derive a 16-byte scan tag by HMAC from the gift wrap's ephemeral key and the scan key.
+The recipient passes the scan secret key to `compute_scan_tag` to check whether a gift wrap is addressed to it before decrypting.
 
 | Item | Feature | RNG | Description |
 |------|---------|-----|-------------|

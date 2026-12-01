@@ -2,15 +2,12 @@
 
 [日本語](README-ja.md)
 
-neco-sha2 is a crate that implements the SHA-256 hash function, along with
-authentication, key derivation, and nonce derivation built on it.
+neco-sha2 implements the SHA-256 hash function, along with message authentication, key derivation, and deterministic nonce derivation built on it.
 
-- SHA-256: the hash function, compliant with RFC 6234 and FIPS 180-4
-- HMAC-SHA256: a keyed message authentication code that uses SHA-256, compliant with RFC 2104
-- HKDF-SHA256: a key derivation function that uses HMAC-SHA256, compliant with RFC 5869
-- RFC 6979 deterministic nonce: derives the secret value used once per signature in schemes such as ECDSA (the nonce) from the secret key and the message hash, with byte arrays as inputs and outputs
-
-The implementation uses only `core` and `alloc`, which are built into Rust.
+- SHA-256: hash function (RFC 6234 and FIPS 180-4)
+- HMAC-SHA256: keyed message authentication code using SHA-256 (RFC 2104)
+- HKDF-SHA256: key derivation function using HMAC-SHA256 (RFC 5869)
+- RFC 6979 deterministic nonce: derives a signature nonce from a secret key and a message hash
 
 ## Usage
 
@@ -39,8 +36,7 @@ fn examples() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The functions that take input in parts return different values for the hash
-and for HMAC, so the calls are written differently as well.
+Signatures of the streaming methods:
 
 ```text
 Sha256::update(&mut self, data: &[u8]) -> Result<(), Sha256Error>
@@ -48,25 +44,20 @@ Hmac::update(&mut self, data: &[u8]) -> Result<&mut Self, Sha256Error>
 Hmac::finalize(self) -> [u8; 32]
 ```
 
-- `Sha256::update`: returns `()` on success, so put each call in its own statement
-- `Hmac::update`: returns a reference to itself on success, so calls can be chained with `?` in between
-- `Hmac::finalize`: consumes the value, so call it in a statement separate from the chain
+- `Sha256::update`: returns `()` on success
+- `Hmac::update`: returns a mutable reference to itself on success, allowing calls to be chained with `?`
+- `Hmac::finalize`: consumes the state and returns the 32-byte MAC
 
 ## Input length limit
 
-Because RFC 6234 limits SHA-256 messages to fewer than 2^64 bits, the accepted
-input is capped at 2^61 - 1 bytes, the value of the constant
-`MAX_MESSAGE_BYTES`.
+Because RFC 6234 limits SHA-256 messages to fewer than 2^64 bits, the accepted input is capped at 2^61 - 1 bytes, the value of the constant `MAX_MESSAGE_BYTES`.
 
 When the input exceeds the limit, `Sha256Error::MessageTooLong` is returned.
-Which input length is compared with the limit depends on the function.
 
-- `Sha256::update`: when the accumulated input exceeds the limit; after it returns the failure, the state stays as it was before the call
-- `Sha256::digest`: when the input passed in one call exceeds the limit
+- `Sha256::update`: fails when the accumulated input would exceed the limit, leaving the state unchanged
+- `Sha256::digest`: fails when the input slice exceeds the limit
 
-The inner HMAC hash is computed over a 64-byte key block followed by the input.
-Keys longer than 64 bytes are first hashed with SHA-256, and the hash is used
-as the key. The key limit and the input limit are therefore different values.
+The inner HMAC hash is computed over a 64-byte key block followed by the input. Keys longer than 64 bytes are first hashed with SHA-256, so the key limit and the input limit are different values:
 
 - Key: the same as `MAX_MESSAGE_BYTES`
 - Input: `MAX_MESSAGE_BYTES` minus 64, in total
@@ -100,23 +91,19 @@ fn derive() -> Result<(), HkdfError> {
 }
 ```
 
-The HKDF functions report failures as `HkdfError`. RFC 5869 limits the output
-length to 255 times the 32-byte hash length, that is, 8160 bytes.
+The HKDF functions report failures as `HkdfError`. RFC 5869 limits the output length to 8160 bytes (255 times the 32-byte hash length).
 
 - `HkdfError::OutputTooLong { requested, maximum }`: the requested length exceeds 8160 bytes
-- `HkdfError::AllocationFailed { required }`: allocating the output buffer failed; `required` is the number of bytes it tried to allocate
-- `HkdfError::Hash(Sha256Error)`: an HMAC key or input exceeds its limit. Extraction uses the salt as the key and the input keying material as the input. Expansion computes one HMAC per 32 bytes of output, each taking as input the concatenation of the previous output block, the info, and a 1-byte block number
+- `HkdfError::AllocationFailed { required }`: allocating `required` bytes for the output buffer failed
+- `HkdfError::Hash(Sha256Error)`: the salt, input keying material, or info exceeds the HMAC input limit
 
 ## RFC 6979 deterministic nonce
 
-`rfc6979::generate_k` derives a deterministic nonce for signatures such as
-ECDSA. It targets elliptic curves whose order is 256 bits. The caller passes
-the secret key, the message hash, and the curve order, each as a big-endian
-32-byte array.
+`rfc6979::generate_k` derives a deterministic signature nonce for elliptic curves with a 256-bit order. Pass the secret key, message hash, and curve order as big-endian 32-byte arrays.
 
 - Order (`order`): a 256-bit value whose most significant bit is 1
 - Secret key (`secret`): a value satisfying `0 < secret < order`
-- Hash (`digest`): `generate_k` reduces it modulo the order internally (bits2octets); the caller passes the unreduced value
+- Hash (`digest`): reduced modulo the order internally (bits2octets); pass the unreduced digest
 
 The return type is `Result<[u8; 32], Rfc6979Error>`.
 

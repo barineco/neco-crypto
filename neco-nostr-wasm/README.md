@@ -8,15 +8,15 @@ Through `wasm-bindgen`, JavaScript can use the features that a Nostr client need
 
 - Nostr signing
 - Vault-backed encryption
-- Helpers that follow the NIPs (the documents that define the Nostr specifications)
-- Key mining helpers (a search that keeps generating keys until it finds a public key that meets a condition)
+- NIP helper functions
+- Key mining helpers that search for a public key meeting a condition
 
 Values passed between JavaScript and Rust are mainly hex strings (strings that represent bytes in hexadecimal), JSON strings, and encrypted bytes.
 
 ## JavaScript bindings
 
 - `NostrSigner`: a vault wrapper that combines account management, signing, NIP-04/44, NIP-17, NIP-42, encrypted import and export, and security settings
-- Free functions (functions exported at the top level of the module): Bech32 and NIP-19 helpers, public-key conversion, event helpers (finalization, verification, serialization, event ID computation, NIP-42 validation), mining and key generation helpers, and migration of legacy encrypted data
+- Free functions: Bech32 and NIP-19 helpers, public-key conversion, event helpers (finalization, verification, serialization, event ID computation, NIP-42 validation), mining and key generation helpers, and migration of legacy encrypted data
 
 Two bindings share the name `decode_nsec`.
 
@@ -37,11 +37,6 @@ plaintext secret export is disabled; use vanity mining output if needed
 ```
 
 ## JSON for events and NIP-19 identifiers
-
-The event helpers and the functions that encode NIP-19 identifiers read and write JSON in the same way.
-
-- Input: parses the JSON string while keeping it borrowed
-- Output: counts the required bytes first, reserves exactly that capacity, and then writes. When the counted length exceeds the addressable range or the allocation fails, it returns a failure
 
 An unsigned event is a JSON object made up of four fields.
 
@@ -101,7 +96,7 @@ The `NostrSigner` methods that add accounts, sign, encrypt and decrypt, and clea
 - `clear_expired_cache` compares this time with `cache_timeout_seconds`
 - `create_auth_event` and `create_sealed_dm` also use this time in the events they create
 
-The source of the current time depends on the build target. On `wasm32`, the source is the following inline JavaScript, which computes Unix seconds.
+On `wasm32`, the source of the current time is the following inline JavaScript, which computes Unix seconds.
 
 ```js
 const milliseconds = Date.now();
@@ -112,12 +107,6 @@ return BigInt(milliseconds) / 1000n;
 ```
 
 When the check finds the clock value invalid, this code throws a JavaScript `Error`. The declaration marked `#[wasm_bindgen(catch)]` catches the exception, and the method returns that exception object as its failure.
-
-Targets other than `wasm32` (native test runs) use `SystemTime` from the standard library, and return the following failure for a time before the Unix epoch.
-
-```text
-system clock precedes Unix epoch
-```
 
 ## Errors
 
@@ -131,20 +120,7 @@ error message could not be formatted in 512 bytes
 error message contains invalid UTF-8
 ```
 
-The 512-byte limit applies to message formatting. The following allocations, which accompany value conversion, are made by the code that wasm-bindgen generates and by the JavaScript runtime, in proportion to the size of the values.
-
-- Allocations that convert arguments passed from JavaScript into Rust values
-- Allocations that convert Rust outputs and errors into JavaScript values, and allocations on the JavaScript engine side
-
 ## Mining
-
-Each mining and key generation function calls a key generation or search function of `neco-secp`, and returns the result encoded as JSON.
-
-- `generate_keypair` uses `KeyBundle::generate`
-- `generate_keypairs_batch` uses `KeyBundle::generate_batch`
-- `mine_pow_batch` uses `mine_pow_best`
-- `mine_vanity_batch` uses `mine_vanity_npub`
-- `mine_vanity_with_candidates` uses `mine_vanity_npub_candidates`
 
 In the result of every function, three fields represent the public key of the generated key.
 
@@ -267,45 +243,45 @@ const vanity = JSON.parse(mine_vanity_batch("ac", 100000));
 |------|-------------|
 | `NostrSigner` | A wrapper that signs and encrypts with the vault |
 | `encode_npub`, `encode_note` | Encode the hex string of a public key or an event ID into a NIP-19 identifier |
-| `encode_nsec` | Encodes the hex string of a secret key into a NIP-19 `nsec` |
+| `encode_nsec` | Encode the hex string of a secret key into a NIP-19 `nsec` |
 | `encode_nevent`, `encode_nprofile` | Build the NIP-19 identifier of an event or a profile from a JSON object |
-| `encode_naddr` | Builds, from a JSON object, a NIP-19 identifier that points to the combination of author, kind, and `identifier` |
-| `decode_nsec` | Decodes an `nsec` and returns the plaintext secret key as a hex string |
-| `decode_bech32` | Decodes a NIP-19 identifier other than `nsec` and returns it as a JSON object |
-| `encode_lnurl` | Encodes the input string as is into Bech32 with the prefix `lnurl`; URL validation is the caller's responsibility |
+| `encode_naddr` | Build a NIP-19 address identifier (author, kind, and `identifier`) from a JSON object |
+| `decode_nsec` | Decode an `nsec` and return the plaintext secret key as a hex string |
+| `decode_bech32` | Decode a NIP-19 identifier other than `nsec` and return it as a JSON object |
+| `encode_lnurl` | Encode the input string as is into Bech32 with the prefix `lnurl`; URL validation is the caller's responsibility |
 | `generate_secret_key` | Always returns the fixed failure |
 | `derive_public_key`, `derive_public_key_sec1` | Derive the public key from a secret key, in x-coordinate-only (x-only) form and in SEC1 form |
-| `parse_public_key_hex` | Validates the hex string of a public key and returns it as a hex string |
-| `finalize_event`, `verify_event` | Sign a Nostr event, and verify its signature |
+| `parse_public_key_hex` | Validate the 66-character compressed SEC1 hex string of a public key and return it as a hex string |
+| `finalize_event`, `verify_event` | Sign a Nostr event, and verify its signature (verification returns false on an invalid signature or event, and throws on malformed JSON) |
 | `serialize_event`, `get_event_hash` | Return the serialized string used to compute the event ID, and the event ID |
-| `validate_auth_event` | Validates a NIP-42 authentication event |
+| `validate_auth_event` | Validate a NIP-42 authentication event |
 | `generate_keypair`, `generate_keypairs_batch` | Generate keys and return only the public-key fields |
 | `mine_pow_batch` | Proof-of-work mining; returns the public-key fields and `difficulty` |
 | `mine_vanity_batch`, `mine_vanity_with_candidates` | Vanity mining; returns results that include the hex string of the secret key |
-| `migrate_legacy_encrypted` | Converts legacy encrypted data into v3-format encrypted data |
+| `migrate_legacy_encrypted` | Convert legacy encrypted data into v3-format encrypted data |
 
 ### `NostrSigner` methods
 
 | Method | Description |
 |--------|-------------|
-| `new(cache_timeout_seconds)` | Creates an empty vault with the given cache timeout in seconds |
-| `add_account_with_plaintext(label, secret_hex)` | Imports the hex string of a secret key as an account with a label |
-| `add_account(label, encrypted, passphrase)` | Decrypts v3-format encrypted data and imports it as an account |
-| `decode_nsec(nsec, label)` | Decodes an `nsec` and imports it as an account |
-| `remove_account(label)` | Removes an account |
-| `get_accounts()` | Returns the labels of all accounts as a sorted JSON array of strings |
-| `get_active_account()` | Returns the label of the active account, or undefined while the active account is unset |
-| `set_active_account(label)` | Switches the active account |
-| `get_public_key(label)` | Returns the public key of an account as a hex string |
-| `encrypt_secret_key(label, passphrase)` | Returns the secret key of an account as v3-format encrypted data |
+| `new(cache_timeout_seconds)` | Create an empty vault with the given cache timeout in seconds |
+| `add_account_with_plaintext(label, secret_hex)` | Import the hex string of a secret key as an account with a label |
+| `add_account(label, encrypted, passphrase)` | Decrypt v3-format encrypted data and import it as an account |
+| `decode_nsec(nsec, label)` | Decode an `nsec` and import it as an account |
+| `remove_account(label)` | Remove an account |
+| `get_accounts()` | Return the labels of all accounts as a sorted JSON array of strings |
+| `get_active_account()` | Return the label of the active account, or undefined while the active account is unset |
+| `set_active_account(label)` | Switch the active account |
+| `get_public_key(label)` | Return the public key of an account as a hex string |
+| `encrypt_secret_key(label, passphrase)` | Return the secret key of an account as v3-format encrypted data |
 | `sign_event(json)`, `sign_event_with(label, json)` | Sign an unsigned event with the active account or with the given account |
 | `nip04_encrypt`, `nip04_decrypt` | NIP-04 encryption and decryption with the active account's secret key and the peer's public key |
 | `nip44_encrypt`, `nip44_decrypt` | NIP-44 encryption and decryption with the active account's secret key and the peer's public key |
-| `create_sealed_dm(content, recipient_hex)` | Creates a direct message from the active account to the recipient as a NIP-17 gift wrap |
-| `open_gift_wrap(json)` | Opens a gift wrap with the active account and returns the wrapped event as a JSON string |
-| `create_auth_event(challenge, relay_url)` | Creates a NIP-42 authentication event signed by the active account |
+| `create_sealed_dm(content, recipient_hex)` | Create a direct message from the active account to the recipient as a NIP-17 gift wrap |
+| `open_gift_wrap(json)` | Open a gift wrap with the active account and return the wrapped event as a JSON string |
+| `create_auth_event(challenge, relay_url)` | Create a NIP-42 authentication event signed by the active account |
 | `clear_cache()`, `clear_expired_cache()` | Discard all accounts, or the accounts whose cache timeout has passed |
-| `set_security_config(json)` | Selects, from JSON, the protective steps added before and after each use of a secret key |
+| `set_security_config(json)` | Select, from JSON, the protective steps added before and after each use of a secret key |
 
 In the JSON passed to `set_security_config`, each step is turned on or off with a boolean. An omitted field takes the default shown below.
 

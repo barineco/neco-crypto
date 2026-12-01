@@ -6,8 +6,7 @@ neco-argon2 provides password hashing and key derivation with Argon2id. It uses 
 
 - Argon2id: compliant with RFC 9106 (version 19)
 - Blake2b: compliant with RFC 7693
-- PHC string: a single string that joins the algorithm, version, parameters, salt, and hash with `$` (`$argon2id$v=19$m=...,t=...,p=...$...`)
-- Failure type: invalid arguments, exceeding the addressable range, allocation failure, random-source failure, and Base64 failure in a PHC string are returned as separate variants of `Argon2Error`
+- PHC string: a string joining the algorithm, version, parameters, salt, and hash with `$` (`$argon2id$v=19$m=...,t=...,p=...$...`)
 
 ## Features
 
@@ -104,7 +103,7 @@ Three functions return a PHC string, and each takes its salt from a different so
 |----------|-------------|
 | `argon2id_hash_encoded_with_salt` | A 16-byte array supplied by the caller |
 | `argon2id_hash_encoded_with_rng` | A closure supplied by the caller that writes the salt |
-| `argon2id_hash_encoded` | The OS random source, read through `argon2id_hash_encoded_with_rng` |
+| `argon2id_hash_encoded` | The OS random source |
 
 The closure passed to `argon2id_hash_encoded_with_rng` receives the buffer to write the salt into and returns a `Result`.
 
@@ -161,8 +160,8 @@ The `Base64` variant is defined when `phc` is enabled.
 | The allocation for the PHC string failed | `AllocationFailed` (`PhcBytes`) |
 | Base64 encoding of the salt and the hash failed | `Base64` |
 
-`argon2id_verify` returns `Ok(false)` for a mismatched password, and also for a string that violates the PHC format or carries an invalid argument, including a salt shorter than 8 bytes.
-In contrast, exceeding the addressable range and allocation failure, including those that occur while decoding Base64 in the PHC string, return as `Err`.
+`argon2id_verify` returns `Ok(false)` on a password mismatch, a string that violates the PHC format, or an invalid argument (including a salt shorter than 8 bytes).
+In contrast, exceeding the addressable range and allocation failures, including those during Base64 decoding, return `Err`.
 
 ## Base64 in PHC strings
 
@@ -175,23 +174,12 @@ In contrast, exceeding the addressable range and allocation failure, including t
 
 ## Erasure
 
-The working memory is a matrix of blocks allocated on the heap with `try_reserve_exact`. Once hashing finishes, on success and on failure alike, this matrix is erased.
+The working-memory block matrix and the fixed-size intermediate values (the initial hash and header, the seed blocks for each lane and their inputs, and the final block and its bytes) are wrapped in `zeroize::Zeroizing` and erased on drop on both success and failure. The PHC functions also erase the hash bytes after encoding them into the PHC string.
 
-Fixed-size intermediate values live on the stack inside `zeroize::Zeroizing` and are erased on drop.
+- Unwinding panic: `Zeroizing` values are dropped during unwinding and erase their contents
+- `panic = "abort"` or abnormal process exit: execution ends before drop runs, leaving the contents in memory
 
-- The initial hash and the header used to compute it
-- The seed blocks for each lane and the inputs that derive them
-- The final block and its bytes
-
-The PHC functions also wrap the hash bytes in `Zeroizing`. They are erased after being encoded into the PHC string.
-
-Like the intermediate values, the working memory is wrapped in `Zeroizing`, and its contents are erased when that value is dropped. The outcome of erasure therefore depends on how execution ends.
-
-- An unwinding panic: the `Zeroizing` values are dropped during unwinding and erase their contents
-- `panic = "abort"` or an abnormal process exit: execution ends before the drop code runs, and the contents remain
-
-This crate borrows the password, salt, secret, and associated data as the caller's slices throughout the computation, and passes them directly to the hash function.
-
+The password, salt, secret, and associated data are borrowed directly from the caller's slices without copying.
 The output holds the actual hash result, so erasing it is the caller's responsibility.
 
 - `argon2id_hash_into`: the buffer supplied by the caller

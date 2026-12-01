@@ -2,24 +2,18 @@
 
 [日本語](README-ja.md)
 
-neco-secp is a crate that implements secp256k1 keys and signatures, along with Nostr event signing, on a small set of dependencies.
+neco-secp implements secp256k1 keys and signatures, along with Nostr event signing.
 
-The crate is written entirely in Rust and can be used to build Nostr clients and tools.
+It provides two signature schemes, and uses Schnorr signatures for Nostr event signing and verification.
 
-There are two signature schemes, and Nostr event signing and verification use Schnorr signatures.
+- Schnorr signatures: signatures under BIP340
+- ECDSA: signatures with a nonce derived per RFC 6979
 
-- Schnorr signatures: signatures under BIP340 (the Bitcoin Schnorr signature specification)
-- ECDSA (the Elliptic Curve Digital Signature Algorithm): signatures with a nonce derived by RFC 6979
+The three key types hold their bytes in private fields and are constructed only through the validating constructors in the [Keys](#keys) tables.
 
-Storage, browser integration, and key isolation policy are decisions left to the user of this crate.
-
-There are three key types, and each keeps its bytes in private fields. Their values can therefore be created only through the validating constructors in the [Keys](#keys) tables below.
-
-- `SecretKey`: a secret key
-- `PublicKey`: a public key in compressed SEC1 form
-- `XOnlyPublicKey`: a public key represented by the x coordinate alone (an x-only public key)
-
-The compressed SEC1 form is one of the public key encodings defined by SEC 1, a standard for elliptic curve cryptography. It represents a public key in 33 bytes: a 1-byte prefix for the parity of the y coordinate, followed by the 32 bytes of the x coordinate.
+- `SecretKey`: 32-byte secret key
+- `PublicKey`: 33-byte public key in compressed SEC1 form (1-byte y-parity prefix followed by the 32-byte x coordinate)
+- `XOnlyPublicKey`: 32-byte public key represented by the x coordinate alone (x-only public key)
 
 ## Features
 
@@ -36,7 +30,7 @@ The compressed SEC1 form is one of the public key encodings defined by SEC 1, a 
 | `batch`   | off | batch key generation and mining |
 | `serde`   | off | Serde serialization and deserialization of the types listed below |
 
-NIP-19 strings come in two forms. The bare form encodes the value alone in Bech32 (an alphanumeric encoding that detects errors). The TLV form encodes a sequence of type, length, and value entries. `nip19` supports seven prefixes, each with its own value and form.
+NIP-19 strings use either the bare form (encoding the value alone in Bech32) or the TLV form (encoding type-length-value entries). `nip19` supports seven prefixes:
 
 - `npub`: a public key (bare form)
 - `nsec`: a secret key (bare form)
@@ -55,11 +49,7 @@ With `serde` enabled, events and the types they are built from support Serde ser
 - `SignedEvent`: a struct keyed by field name
 - `Rumor`: a struct keyed by field name
 
-Signing, key generation, mining, and encryption can also fill bytes with randomness through a caller-supplied function in place of the OS random source. Such a function is a byte provider.
-
-A function that takes a byte provider has the name of the function that uses the OS random source with `_with_rng` appended; for example, key generation uses `generate_with_rng`.
-
-Each function is listed in the [API](#api) tables below.
+Signing, key generation, mining, and encryption also provide `_with_rng` functions that take a caller-supplied function (called a byte provider below) to fill a buffer with random bytes in place of the OS random source.
 
 ## Nostr Event Shape
 
@@ -76,7 +66,7 @@ The rules are defined per field and are checked during JSON parsing, JSON writin
 - each inner array of `tags`: one or more strings
 - `created_at`: a Unix timestamp of type `u64`
 
-A failed check returns the `SecpError` variant (one of the kinds of value of an enum) that corresponds to the failed rule.
+A failed check returns the `SecpError` variant for the violated rule.
 
 - `InvalidEventKind { kind }`: `kind` exceeds 65535
 - `EmptyEventTag { index }`: the inner tag at position `index` is empty
@@ -337,7 +327,7 @@ A recipient who holds the scan key's secret key can compute the same value from 
 | `create_seal` / `create_seal_with_rng` | Build a Rumor from the caller's unsigned event, then seal and sign it |
 | `open_seal` | Decrypt a seal, parse the Rumor inside, and check that the Rumor's pubkey matches the seal's signing key |
 | `create_gift_wrap` / `create_gift_wrap_with_rng` | Wrap a seal for the recipient with a fresh ephemeral key |
-| `create_gift_wrap_with_scan_tag` / `..._with_rng` | Wrap a seal and also return a scan tag for the recipient's scan key |
+| `create_gift_wrap_with_scan_tag` / `create_gift_wrap_with_scan_tag_with_rng` | Wrap a seal and also return a scan tag for the recipient's scan key |
 | `GiftWrapWithScanTag` | The return value of `create_gift_wrap_with_scan_tag`, pairing the gift wrap with the scan tag |
 | `open_gift_wrap` | Decrypt the gift wrap and the seal with the recipient's secret key, and return the `Rumor` inside |
 | `compute_scan_tag` | Derive the scan tag from the scan key's secret key and the gift wrap's ephemeral public key |
@@ -369,20 +359,6 @@ fn run() -> Result<(), SecpError> {
 ```
 
 The seal and the gift wrap each take as timestamp the caller-supplied base time minus a random number of seconds between 0 and 2 days inclusive. A result below 0 becomes 0 (the Unix epoch).
-
-## Testing
-
-A normal test run skips the 5 mining tests marked `#[ignore]`.
-
-These tests exercise the public mining functions (such as `mine_pow_with_rng` and `mine_vanity_npub_with_rng`), and take a long time because they search the key space.
-
-```bash
-# normal tests
-cargo test -p neco-secp
-
-# also run the ignored mining tests
-cargo test -p neco-secp --features "batch nip19" -- --ignored
-```
 
 ## ECDSA Signing
 
@@ -501,7 +477,7 @@ NIP-42 events, which a client uses to authenticate itself to a relay, are create
 | `UnsignedEvent` | An unsigned Nostr event (`alloc`) |
 | `SignedEvent` | A signed Nostr event (`alloc`) |
 | `Rumor` | An unsigned event used as the content of a NIP-17 seal (`alloc`) |
-| `EventId` | A 32-byte Nostr event ID (`alloc`) |
+| `EventId` | A 32-byte Nostr event ID (`alloc`), with byte-array and hex conversion methods |
 | `hex::hex_encode(bytes)` | Converts bytes to a lowercase hex string (`alloc`) |
 | `hex::hex_decode(hex)` | Converts a hex string (uppercase accepted) to bytes (`alloc`) |
 | `nostr::serialize_event` | Writes the JSON array in NIP-01 form that is used to compute the event ID |
@@ -554,14 +530,7 @@ Failures from dependency crates and lower-level processing are wrapped in a vari
 | SHA-256 and HMAC from `neco-sha2` | `Hash` |
 | `EventJsonError` (nostr) | `Json` |
 | Base64 handling of content (nip04 or nip44) | `Base64` |
-| Key derivation by the NIP-44 key derivation function (nip04 or nip44) | `Hkdf` |
-
-A failure in SHA-256 or HMAC, used in signing, encryption, and event ID computation, is wrapped in `Hash`.
-
-- Schnorr signing and verification: the BIP340 tagged hash
-- NIP-44 encryption and decryption: the content HMAC
-- NIP-17 scan tag derivation: HMAC
-- Nostr event signing and verification: the SHA-256 of the event ID
+| Key derivation by the NIP-44 HKDF (nip04 or nip44) | `Hkdf` |
 
 Failures in randomness and memory allocation each return a dedicated variant.
 

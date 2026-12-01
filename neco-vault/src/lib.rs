@@ -1511,6 +1511,7 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(feature = "dm-epoch")]
     fn counted_vault_entropy(counter: &mut u64, output: &mut [u8]) -> Result<(), VaultError> {
         let block = counter.to_le_bytes();
         for (index, byte) in output.iter_mut().enumerate() {

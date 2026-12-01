@@ -2,19 +2,12 @@
 
 [日本語](README-ja.md)
 
-neco-p256 is a crate that signs hashes and verifies signatures with ECDSA over
-the elliptic curve P-256.
+neco-p256 signs hashes and verifies signatures with ECDSA over the P-256 elliptic curve.
 
 - Curve: P-256 (secp256r1), as defined by NIST
-- Range of the signature component s: signing normalizes s to at most half the curve order (low-S), and verification rejects signatures whose s exceeds half the order (high-S)
-- Public key format: SEC1 compressed form, 33 bytes made of a 1-byte prefix that indicates the parity of the y coordinate and the 32-byte x coordinate
-- Written entirely in safe Rust (the subset of Rust whose memory safety the compiler checks)
-
-The arithmetic used for signing is implemented across three crates.
-
-- Prime field (Fp) arithmetic: `neco-galois`
-- P-256 curve constants and curve-point arithmetic (addition, doubling, scalar multiplication, and conversion to and from SEC1 forms): this crate
-- ECDSA nonce derivation with RFC 6979: `neco-sha2`
+- Signature s normalization: signing normalizes s to at most half the curve order (low-S), and verification rejects signatures with s above half the order (high-S)
+- Public key format: 33-byte SEC1 compressed form (1-byte y-parity prefix followed by the 32-byte x coordinate)
+- Written entirely in safe Rust
 
 ## Features
 
@@ -24,9 +17,7 @@ The arithmetic used for signing is implemented across three crates.
 | `alloc` | enabled (via `std`) | conversion to and from hexadecimal strings (hex strings) |
 | `getrandom` | enabled | key generation from the OS random source |
 
-`SecretKey::generate_with_rng` generates a key from a closure supplied by the
-caller that fills the given buffer with random bytes. On embedded targets that
-lack an OS random source, keys can be generated with this method.
+`SecretKey::generate_with_rng` generates a key from a caller-supplied function that fills a buffer with random bytes, so it works on embedded targets without an OS random source.
 
 ## Usage
 
@@ -76,14 +67,14 @@ fn run() -> Result<(), P256Error> {
 }
 ```
 
-This example generates a key from a closure supplied by the caller.
+This example generates a key from a caller-supplied function.
 
 ```rust
 use neco_p256::{P256Error, SecretKey};
 
 fn run() -> Result<(), P256Error> {
     let secret = SecretKey::generate_with_rng(&mut |bytes: &mut [u8]| {
-        bytes.fill(0x7a); // a real closure writes unpredictable bytes
+        bytes.fill(0x7a); // write unpredictable bytes in production
         Ok(())
     })?;
     let _ = secret;
@@ -101,7 +92,7 @@ that validate their input.
 | Method | Description |
 |--------|-------------|
 | `generate() -> Result<Self, P256Error>` | Generate a key from the OS random source |
-| `generate_with_rng(rng: &mut F) -> Result<Self, P256Error>` | Generate a key from a closure supplied by the caller |
+| `generate_with_rng(rng: &mut F) -> Result<Self, P256Error>` | Generate a key from a caller-supplied random function |
 | `from_bytes(bytes: [u8; 32]) -> Result<Self, P256Error>` | Construct from a 32-byte array |
 | `from_hex(hex: &str) -> Result<Self, P256Error>` | Construct from a 64-character hex string |
 | `to_bytes() -> [u8; 32]` | Return the 32-byte array |
