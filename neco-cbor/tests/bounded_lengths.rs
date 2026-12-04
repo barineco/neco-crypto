@@ -155,3 +155,12 @@ fn nesting_depth_boundary_is_preserved() {
     input.insert(0, 0x81);
     assert_error(&input, DecodeErrorKind::NestingTooDeep, 129);
 }
+
+#[test]
+fn chained_tag_42_obeys_nesting_depth_limit() {
+    let nested_tags = [0xd8u8, 0x2a].repeat(129);
+    assert_error(&nested_tags, DecodeErrorKind::NestingTooDeep, 258);
+
+    let deep_tags = [0xd8u8, 0x2a].repeat(4096);
+    assert_error(&deep_tags, DecodeErrorKind::NestingTooDeep, 258);
+}

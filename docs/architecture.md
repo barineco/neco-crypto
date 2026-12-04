@@ -70,7 +70,7 @@ neco-secp        0.2.0  no_std (core のみ、Nostr 機能は feature で追加)
 neco-vault       0.2.0  no_std + alloc
 neco-nostr-wasm  0.2.0  std + wasm-bindgen
 neco-cid         0.3.0  no_std + alloc (依存: neco-sha2)
-neco-cbor        0.2.1  no_std + alloc (依存: neco-cid, neco-base64, neco-json)
+neco-cbor        0.2.2  no_std + alloc (依存: neco-cid, neco-base64, neco-json)
 neco-car         0.2.0  std (依存: neco-cid, neco-cbor)
 ```
 

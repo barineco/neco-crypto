@@ -153,7 +153,9 @@ impl<'a> Decoder<'a> {
             return Err(self.error(DecodeErrorKind::UnsupportedTag(tag)));
         }
 
+        self.push_depth()?;
         let value = self.decode_value()?;
+        self.depth -= 1;
         let CborValue::Bytes(bytes) = &value else {
             return Err(self.error(DecodeErrorKind::UnsupportedTag(tag)));
         };
